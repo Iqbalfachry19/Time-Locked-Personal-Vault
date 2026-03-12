@@ -1,68 +1,78 @@
-## Foundry
+# Time-Locked Personal Vault (Foundry)
 
-**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**
+A personal savings vault smart contract where ETH is locked until a specific unlock timestamp. Deposits are accepted from the owner, and withdrawals are only possible after the unlock time.
 
-Foundry consists of:
+## Features
 
-- **Forge**: Ethereum testing framework (like Truffle, Hardhat and DappTools).
-- **Cast**: Swiss army knife for interacting with EVM smart contracts, sending transactions and getting chain data.
-- **Anvil**: Local Ethereum node, akin to Ganache, Hardhat Network.
-- **Chisel**: Fast, utilitarian, and verbose solidity REPL.
+- Time-locked ETH vault
+- Owner-only deposits, withdrawals, and lock extensions
+- Lock time can only be extended, never shortened
+- Custom errors for gas efficiency
+- Events for all state changes
 
-## Documentation
+## Contract
 
-https://book.getfoundry.sh/
+- Source: `src/PersonalVault.sol`
+- Storage `owner`: vault owner
+- Storage `unlockTime`: timestamp when withdrawals are allowed
+- Event `Deposit(address sender, uint256 amount)`
+- Event `Withdrawal(uint256 amount, uint256 timestamp)`
+- Event `LockExtended(uint256 newUnlockTime)`
+- Error `FundsLocked()`
+- Error `NotOwner()`
+- Error `InvalidUnlockTime()`
+- Error `NoBalance()`
 
-## Usage
+## Local Development
 
 ### Build
 
 ```shell
-$ forge build
+forge build
 ```
 
 ### Test
 
 ```shell
-$ forge test
+forge test
 ```
 
-### Format
+Note: `foundry.toml` sets `offline = true` to avoid a Foundry crash in some environments.
+For deployment, override with `FOUNDRY_OFFLINE=false` or remove that setting.
+
+## Deploy (Sepolia)
+
+Use the provided script:
 
 ```shell
-$ forge fmt
-```
+export SEPOLIA_RPC_URL="https://sepolia.infura.io/v3/..."
+export PRIVATE_KEY="0xYOUR_PRIVATE_KEY"
+export UNLOCK_TIME=$(($(date +%s)+300)) # 5 minutes from now
 
-### Gas Snapshots
-
-```shell
-$ forge snapshot
-```
-
-### Anvil
-
-```shell
-$ anvil
-```
-
-### Deploy
-
-```shell
-$ forge script script/DeployPersonalVault.s.sol:DeployPersonalVault --rpc-url <your_rpc_url> --private-key <your_private_key>
+FOUNDRY_OFFLINE=false forge script script/DeployPersonalVault.s.sol:DeployPersonalVault \
+  --rpc-url "$SEPOLIA_RPC_URL" \
+  --broadcast
 ```
 - Hash: 0xe8961b6bb73d323facfdb50aeadafdde22e2ca06d4e2ddcb2b507a66a0cc4a01
 - Contract Address: 0x2988b9B7c6CDE37C1C37aA0f69D0F09443504327
 
-### Cast
+## Verify (Sepolia)
 
 ```shell
-$ cast <subcommand>
+export ETHERSCAN_API_KEY="your_key"
+
+FOUNDRY_OFFLINE=false forge verify-contract \
+  --chain sepolia \
+  --etherscan-api-key "$ETHERSCAN_API_KEY" \
+  <DEPLOYED_CONTRACT_ADDRESS> \
+  src/PersonalVault.sol:PersonalVault \
+  --constructor-args $(cast abi-encode "constructor(uint256)" "$UNLOCK_TIME")
 ```
 
-### Help
+## Usage Checklist
 
-```shell
-$ forge --help
-$ anvil --help
-$ cast --help
-```
+- Deploy with `unlockTime` in the future
+- Deposit ETH as the owner
+- Attempt early withdrawal and expect `FundsLocked()`
+- Extend lock time with a later timestamp
+- Withdraw after unlock time
